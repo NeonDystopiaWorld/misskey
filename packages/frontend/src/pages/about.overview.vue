@@ -42,10 +42,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				NeoTube
 				<template #suffix>NeoTube</template>
 			</FormLink>
-			<FormLink to="https://lemmy.neondystopia.world/" external>
+			<FormLink to="https://mbin.neondystopia.world/" external>
 				<template #icon><i class="ti ti-news"></i></template>
-				Lemmy
-				<template #suffix>Lemmy</template>
+				Mbin
+				<template #suffix>Mbin</template>
 			</FormLink>
 			<FormLink to="https://matrix-chat.neondystopia.world/" external>
 				<template #icon><i class="ti ti-brand-matrix"></i></template>

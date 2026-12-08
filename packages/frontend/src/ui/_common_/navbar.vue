@@ -44,8 +44,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<LinkButton v-if="item == 'chat'" v-tooltip.noDelay.right="'Neondystopia PeerTube instance'" :class="$style.item" :activeClass="$style.active" to="https://video.neondystopia.world/">
 					<i :class="$style.itemIcon" class="ti ti-device-tv ti-fw" style="viewTransitionName: navbar-settings;"></i><span :class="$style.itemText">NeoTube</span>
 				</LinkButton>
-				<LinkButton v-if="item == 'chat'" v-tooltip.noDelay.right="'Neondystopia Lemmy instance'" :class="$style.item" :activeClass="$style.active" to="https://lemmy.neondystopia.world/">
-					<i :class="$style.itemIcon" class="ti ti-news ti-fw" style="viewTransitionName: navbar-settings;"></i><span :class="$style.itemText">Lemmy</span>
+				<LinkButton v-if="item == 'chat'" v-tooltip.noDelay.right="'Neondystopia Mbin instance'" :class="$style.item" :activeClass="$style.active" to="https://mbin.neondystopia.world/">
+					<i :class="$style.itemIcon" class="ti ti-news ti-fw" style="viewTransitionName: navbar-settings;"></i><span :class="$style.itemText">Mbin</span>
 				</LinkButton>
 				<LinkButton v-if="item == 'chat'" v-tooltip.noDelay.right="'Neondystopia Matrix Server'" :class="$style.item" :activeClass="$style.active" to="https://matrix-chat.neondystopia.world/">
 					<i :class="$style.itemIcon" class="ti ti-brand-matrix ti-fw" style="viewTransitionName: navbar-settings;"></i><span :class="$style.itemText">Matrix</span>
