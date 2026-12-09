@@ -10,12 +10,17 @@ import { bindThis } from '@/decorators.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { RoleService } from '@/core/RoleService.js';
 import { MiUser } from '@/models/User.js';
+import type { Config } from '@/config.js';
+import { getInstanceIconUrl } from '@/misc/media-proxy.js';
 import { DI } from '@/di-symbols.js';
 import { MiMeta } from '@/models/_.js';
 
 @Injectable()
 export class InstanceEntityService {
 	constructor(
+		@Inject(DI.config)
+		private config: Config,
+
 		@Inject(DI.meta)
 		private meta: MiMeta,
 
@@ -54,8 +59,8 @@ export class InstanceEntityService {
 			maintainerEmail: instance.maintainerEmail,
 			isSilenced: this.utilityService.isSilencedHost(this.meta.silencedHosts, instance.host),
 			isMediaSilenced: this.utilityService.isMediaSilencedHost(this.meta.mediaSilencedHosts, instance.host),
-			iconUrl: instance.iconUrl,
-			faviconUrl: instance.faviconUrl,
+			iconUrl: getInstanceIconUrl(instance.iconUrl, instance.host, this.config, this.meta.mediaProxyBypassInstances),
+			faviconUrl: getInstanceIconUrl(instance.faviconUrl, instance.host, this.config, this.meta.mediaProxyBypassInstances),
 			themeColor: instance.themeColor,
 			infoUpdatedAt: instance.infoUpdatedAt ? instance.infoUpdatedAt.toISOString() : null,
 			latestRequestReceivedAt: instance.latestRequestReceivedAt ? instance.latestRequestReceivedAt.toISOString() : null,

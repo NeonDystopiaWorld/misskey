@@ -10,6 +10,7 @@ import { MiWebhook, WebhookEventTypes } from '@/models/Webhook.js';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
 import { GlobalEvents } from '@/core/GlobalEventService.js';
+import { packForNonBrowser } from '@/misc/media-proxy.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { QueueService } from '@/core/QueueService.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
@@ -85,13 +86,15 @@ export class UserWebhookService implements OnApplicationShutdown {
 	public async enqueueUserWebhook<T extends WebhookEventTypes>(
 		userId: MiUser['id'],
 		type: T,
-		content: UserWebhookPayload<T>,
+		content: UserWebhookPayload<T> | (() => Promise<UserWebhookPayload<T>>),
 	) {
 		const webhooks = await this.getActiveWebhooks()
 			.then(webhooks => webhooks.filter(webhook => webhook.userId === userId && webhook.on.includes(type)));
+		if (webhooks.length === 0) return [];
+		const payload = typeof content === 'function' ? await packForNonBrowser(content) : content;
 		return Promise.all(
 			webhooks.map(webhook => {
-				return this.queueService.userWebhookDeliver(webhook, type, content);
+				return this.queueService.userWebhookDeliver(webhook, type, payload);
 			}),
 		);
 	}

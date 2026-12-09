@@ -16,6 +16,8 @@ import { appendQuery, query } from '@/misc/prelude/url.js';
 import { deepClone } from '@/misc/clone.js';
 import { bindThis } from '@/decorators.js';
 import { isMimeImage } from '@/misc/is-mime-image.js';
+import { canServeImageDirectly, isPackingForBrowser, getBrowserImageUrl, getBrowserMediaProxy } from '@/misc/media-proxy.js';
+import { envOption } from '@/env.js';
 import { IdService } from '@/core/IdService.js';
 import { removeDomain } from '@/util.js';
 import { uniqueByKey } from '@/misc/unique-by-key.js';
@@ -79,14 +81,25 @@ export class DriveFileEntityService {
 	}
 
 	@bindThis
-	private getProxiedUrl(url: string, mode?: 'static' | 'avatar'): string {
+	private getProxiedUrl(url: string, mode?: 'static' | 'avatar', proxy = this.config.mediaProxy): string {
 		return appendQuery(
-			`${this.config.mediaProxy}/${mode ?? 'image'}.webp`,
+			`${proxy}/${mode ?? 'image'}.webp`,
 			query({
 				url,
 				...(mode ? { [mode]: '1' } : {}),
 			}),
 		);
+	}
+
+	@bindThis
+	public getRemoteImageUrl(file: MiDriveFile, mode?: 'avatar' | 'static'): string | null {
+		if (!isPackingForBrowser() || !file.type.startsWith('image/')) return null;
+		const source = file.uri ?? (file.isLink ? file.url : null);
+		if (source == null) return null;
+		if (envOption.anon) return this.getProxiedUrl(source, mode, getBrowserMediaProxy(this.config));
+		if (canServeImageDirectly(source, this.meta.mediaProxyBypassInstances, file.userHost)) return source;
+		if (file.isLink && this.meta.mediaProxyBypassInstances?.length) return this.getProxiedUrl(source, mode);
+		return null;
 	}
 
 	@bindThis
@@ -113,7 +126,25 @@ export class DriveFileEntityService {
 	}
 
 	@bindThis
-	public getPublicUrl(file: MiDriveFile, mode?: 'avatar'): string { // static = thumbnail
+	public getBrowserPublicUrl(file: MiDriveFile, self = false): string {
+		const fileUrl = self ? file.url : this.getPublicUrl(file);
+		if (!file.type.startsWith('image/')) return fileUrl;
+		return this.getRemoteImageUrl(file) ?? getBrowserImageUrl(fileUrl, this.config);
+	}
+
+	private packUrls(file: MiDriveFile, options: PackOptions) {
+		if (!isPackingForBrowser()) {
+			return { url: this.getPublicUrl(file), thumbnailUrl: this.getThumbnailUrl(file) };
+		}
+		return {
+			url: removeDomain(this.getBrowserPublicUrl(file, options.self)),
+			thumbnailUrl: removeDomain(this.getRemoteImageUrl(file, 'static') ?? getBrowserImageUrl(this.getThumbnailUrl(file), this.config)),
+		};
+	}
+
+	// Used by ActivityPub and persisted profiles. Apply browser delivery policy only when packing a response.
+	@bindThis
+	public getPublicUrl(file: MiDriveFile, mode?: 'avatar'): string {
 		// リモートかつメディアプロキシ
 		if (file.uri != null && file.userHost != null && this.config.externalMediaProxyEnabled) {
 			return this.getProxiedUrl(file.uri, mode);
@@ -210,8 +241,7 @@ export class DriveFileEntityService {
 			isSensitive: file.isSensitive,
 			blurhash: file.blurhash,
 			properties: opts.self ? file.properties : this.getPublicProperties(file),
-			url: removeDomain(opts.self ? file.url : this.getPublicUrl(file)),
-			thumbnailUrl: removeDomain(this.getThumbnailUrl(file)),
+			...this.packUrls(file, opts),
 			comment: file.comment,
 			folderId: file.folderId,
 			folder: opts.detail && file.folderId ? this.driveFolderEntityService.pack(file.folderId, {
@@ -249,8 +279,7 @@ export class DriveFileEntityService {
 			isSensitive: file.isSensitive,
 			blurhash: file.blurhash,
 			properties: opts.self ? file.properties : this.getPublicProperties(file),
-			url: removeDomain(opts.self ? file.url : this.getPublicUrl(file)),
-			thumbnailUrl: removeDomain(this.getThumbnailUrl(file)),
+			...this.packUrls(file, opts),
 			comment: file.comment,
 			folderId: file.folderId,
 			folder: opts.detail && file.folderId ? (hint?.packedFolder ?? this.driveFolderEntityService.pack(file.folderId, {

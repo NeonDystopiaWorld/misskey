@@ -4753,6 +4753,14 @@ export interface Locale extends ILocale {
      */
     "branding": string;
     /**
+     * このサーバーの画像を直接読み込む
+     */
+    "loadImagesDirectlyFromInstance": string;
+    /**
+     * 匿名ネットワークモードでは、この設定に関係なくすべてのリモート画像をプロキシします。
+     */
+    "loadImagesDirectlyFromInstanceDescription": string;
+    /**
      * サーバーのマシン情報を公開する
      */
     "enableServerMachineStats": string;

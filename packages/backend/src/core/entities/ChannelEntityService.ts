@@ -111,7 +111,7 @@ export class ChannelEntityService {
 			name: channel.name,
 			description: channel.description,
 			userId: channel.userId,
-			bannerUrl: bannerFile ? removeDomain(this.driveFileEntityService.getPublicUrl(bannerFile)) : null,
+			bannerUrl: bannerFile ? removeDomain(this.driveFileEntityService.getBrowserPublicUrl(bannerFile)) : null,
 			bannerId: channel.bannerId,
 			pinnedNoteIds: channel.pinnedNoteIds,
 			color: channel.color,

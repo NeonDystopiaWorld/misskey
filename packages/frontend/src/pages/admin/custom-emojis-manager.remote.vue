@@ -160,7 +160,6 @@ import { deviceKind } from '@/utility/device-kind.js';
 import MkPagingButtons from '@/components/MkPagingButtons.vue';
 import MkSortOrderEditor from '@/components/MkSortOrderEditor.vue';
 import { useLoading } from '@/composables/use-loading.js';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 
 type GridItem = {
 	checked: boolean;
@@ -220,7 +219,7 @@ function setupGrid(rowClass: { changedRow: string }): GridSetting {
 									name: target.name,
 									host: target.host!,
 									license: target.license,
-									url: target.publicUrl,
+									url: target.url,
 								},
 							}, {
 								done: () => {
@@ -380,9 +379,7 @@ async function refreshCustomEmojis() {
 	gridItems.value = customEmojis.value.map(it => ({
 		checked: false,
 		id: it.id,
-		// リモートのURLを管理者のブラウザから直接読み込ませないよう、メディアプロキシを経由する
-		// (生のURLは publicUrl 列で確認できる)
-		url: getProxiedImageUrl(it.publicUrl, 'emoji'),
+		url: it.url,
 		name: it.name,
 		license: it.license,
 		host: it.host!,

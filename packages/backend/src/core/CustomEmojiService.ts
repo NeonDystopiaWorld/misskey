@@ -12,13 +12,13 @@ import { IdService } from '@/core/IdService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { bindThis } from '@/decorators.js';
+import { getEmojiImageUrl } from '@/util.js';
 import { DI } from '@/di-symbols.js';
 import { MemoryKVCache, RedisSingleCache } from '@/misc/cache.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 import type { EmojisRepository, MiRole, MiUser } from '@/models/_.js';
 import type { MiEmoji } from '@/models/Emoji.js';
 import type { Serialized } from '@/types.js';
-import { removeDomain } from '@/util.js';
 
 const parseEmojiStrRegexp = /^([-\w]+)(?:@([\w.-]+))?$/;
 
@@ -393,7 +393,7 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		const url = emoji.publicUrl || emoji.originalUrl; // || emoji.originalUrl してるのは後方互換性のため（publicUrlはstringなので??はだめ）
 		// 過去に保存された相対URLなどはクライアントで自サーバーのパスとして解釈されてしまうため返さない
 		if (!/^https?:\/\//i.test(url)) return null;
-		return removeDomain(url);
+		return getEmojiImageUrl(emoji);
 	}
 
 	/**

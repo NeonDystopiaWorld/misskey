@@ -4,60 +4,45 @@
  */
 
 import * as Misskey from 'misskey-js';
-import { query } from './url.js';
+import { query, tryParseUrl } from './url.js';
 
+// Requests for an explicit rendition always go through the serving backend.
 export class MediaProxy {
-	private serverMetadata: Misskey.entities.MetaDetailed;
-	private url: string;
+	constructor(private readonly serverMetadata: Pick<Misskey.entities.MetaDetailed, 'mediaProxy'>, private readonly url: string) {}
 
-	constructor(serverMetadata: Misskey.entities.MetaDetailed, url: string) {
-		this.serverMetadata = serverMetadata;
-		this.url = url;
+	private sourceUrl(imageUrl: string): string {
+		const image = tryParseUrl(imageUrl, this.url);
+		if (!image) return imageUrl;
+		const configuredProxy = new URL(this.serverMetadata.mediaProxy, this.url);
+		if (image.href.startsWith(this.url + '/proxy/') || image.href.startsWith(configuredProxy.href.replace(/\/$/, '') + '/')) {
+			return image.searchParams.get('url') ?? image.href;
+		}
+		return image.href;
 	}
 
-	public getProxiedImageUrl(imageUrl: string, type?: 'preview' | 'emoji' | 'avatar', mustOrigin = false, noFallback = false): string {
-		const localProxy = `${this.url}/proxy`;
-		let _imageUrl = imageUrl;
-
-		if (imageUrl.startsWith(this.serverMetadata.mediaProxy + '/') || imageUrl.startsWith('/proxy/') || imageUrl.startsWith(localProxy + '/')) {
-			// もう既にproxyっぽそうだったらurlを取り出す
-			_imageUrl = (new URL(imageUrl)).searchParams.get('url') ?? imageUrl;
-		}
-
-		return `${mustOrigin ? localProxy : this.serverMetadata.mediaProxy}/${
-			type === 'preview' ? 'preview.webp'
-			: 'image.webp'
-		}?${query({
-			url: _imageUrl,
-			...(!noFallback ? { 'fallback': '1' } : {}),
+	public getProxiedImageUrl(imageUrl: string, type?: 'preview' | 'emoji' | 'avatar', {
+		mustOrigin = false, noFallback = false,
+	}: { mustOrigin?: boolean; noFallback?: boolean } = {}): string {
+		const filename = type === 'preview' ? 'preview.webp' : 'image.webp';
+		return '/proxy/' + filename + '?' + query({
+			url: this.sourceUrl(imageUrl),
+			...(!noFallback ? { fallback: '1' } : {}),
 			...(type ? { [type]: '1' } : {}),
 			...(mustOrigin ? { origin: '1' } : {}),
-		})}`;
+		});
 	}
 
-	public getProxiedImageUrlNullable(imageUrl: string | null | undefined, type?: 'preview'): string | null {
-		if (imageUrl == null) return null;
-		return this.getProxiedImageUrl(imageUrl, type);
-	}
-
-	public getStaticImageUrl(baseUrl: string): string {
-		const u = baseUrl.startsWith('http') ? new URL(baseUrl) : new URL(baseUrl, this.url);
-
-		if (u.href.startsWith(`${this.url}/emoji/`)) {
-			// もう既にemojiっぽそうだったらsearchParams付けるだけ
-			u.searchParams.set('static', '1');
-			return u.href;
+	public getStaticImageUrl(imageUrl: string): string {
+		const image = new URL(imageUrl, this.url);
+		const configuredProxy = new URL(this.serverMetadata.mediaProxy, this.url);
+		if (image.href.startsWith(configuredProxy.href.replace(/\/$/, '') + '/')) {
+			image.searchParams.set('static', '1');
+			return '/proxy' + image.pathname.slice(configuredProxy.pathname.replace(/\/$/, '').length) + image.search;
 		}
-
-		if (u.href.startsWith(this.serverMetadata.mediaProxy + '/')) {
-			// もう既にproxyっぽそうだったらsearchParams付けるだけ
-			u.searchParams.set('static', '1');
-			return u.href;
+		if (image.origin === this.url && (image.pathname.startsWith('/emoji/') || image.pathname.startsWith('/proxy/'))) {
+			image.searchParams.set('static', '1');
+			return image.pathname + image.search;
 		}
-
-		return `${this.serverMetadata.mediaProxy}/static.webp?${query({
-			url: u.href,
-			static: '1',
-		})}`;
+		return '/proxy/static.webp?' + query({ url: image.href, static: '1' });
 	}
 }

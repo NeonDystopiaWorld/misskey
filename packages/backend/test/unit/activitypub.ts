@@ -20,6 +20,7 @@ import { ApImageService } from '@/core/activitypub/models/ApImageService.js';
 import { ApNoteService } from '@/core/activitypub/models/ApNoteService.js';
 import { ApPersonService } from '@/core/activitypub/models/ApPersonService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { JsonLdService } from '@/core/activitypub/JsonLdService.js';
 import { CONTEXT } from '@/core/activitypub/misc/contexts.js';
 import { GlobalModule } from '@/GlobalModule.js';
@@ -27,6 +28,8 @@ import { CoreModule } from '@/core/CoreModule.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { MiMeta, MiNote, UserProfilesRepository } from '@/models/_.js';
+import type { DriveFilesRepository, UsersRepository } from '@/models/_.js';
+import { envOption } from '@/env.js';
 import { DI } from '@/di-symbols.js';
 import { secureRndstr } from '@/misc/secure-rndstr.js';
 import { DownloadService } from '@/core/DownloadService.js';
@@ -98,6 +101,9 @@ describe('ActivityPub', () => {
 	let noteService: ApNoteService;
 	let personService: ApPersonService;
 	let rendererService: ApRendererService;
+	let driveFileEntityService: DriveFileEntityService;
+	let usersRepository: UsersRepository;
+	let driveFilesRepository: DriveFilesRepository;
 	let jsonLdService: JsonLdService;
 	let resolver: MockResolver;
 
@@ -150,6 +156,9 @@ describe('ActivityPub', () => {
 		noteService = app.get<ApNoteService>(ApNoteService);
 		personService = app.get<ApPersonService>(ApPersonService);
 		rendererService = app.get<ApRendererService>(ApRendererService);
+		driveFileEntityService = app.get(DriveFileEntityService);
+		usersRepository = app.get(DI.usersRepository);
+		driveFilesRepository = app.get(DI.driveFilesRepository);
 		imageService = app.get<ApImageService>(ApImageService);
 		jsonLdService = app.get<JsonLdService>(JsonLdService);
 		resolver = new MockResolver(await app.resolve<LoggerService>(LoggerService));
@@ -400,6 +409,55 @@ describe('ActivityPub', () => {
 	});
 
 	describe('Images', () => {
+		test.each([false, true])('stores canonical remote profile URLs with MK_ANON=%s', async anon => {
+			const originalAnon = envOption.anon;
+			const originalMeta = { ...meta };
+			try {
+				envOption.anon = anon;
+				updateMeta({ ...metaInitial, mediaProxyBypassInstances: ['host1.test'] });
+				const actor = createRandomActor();
+				actor.icon = { type: 'Image', url: host + '/avatar.png' };
+				actor.image = { type: 'Image', url: host + '/banner.png' };
+				resolver.register(actor.id, actor);
+				const user = await personService.createPerson(actor.id, resolver);
+				const stored = await usersRepository.findOneByOrFail({ id: user.id });
+				assert.ok(stored.avatarId && stored.bannerId);
+				const avatar = await driveFilesRepository.findOneByOrFail({ id: stored.avatarId });
+				const banner = await driveFilesRepository.findOneByOrFail({ id: stored.bannerId });
+				envOption.anon = false;
+				meta.mediaProxyBypassInstances = [];
+				assert.strictEqual(stored.avatarUrl, driveFileEntityService.getPublicUrl(avatar, 'avatar'));
+				assert.strictEqual(stored.bannerUrl, driveFileEntityService.getPublicUrl(banner));
+			} finally {
+				envOption.anon = originalAnon;
+				updateMeta(originalMeta);
+			}
+		});
+
+		test('image delivery settings leave ActivityPub image and document URLs unchanged', () => {
+			const file = {
+				type: 'image/png', uri: host + '/original.png', userHost: 'host1.test',
+				url: 'https://local.test/files/cached.png', properties: {},
+			} as MiDriveFile;
+			const originalAnon = envOption.anon;
+			const originalHosts = meta.mediaProxyBypassInstances;
+			try {
+				envOption.anon = false;
+				meta.mediaProxyBypassInstances = [];
+				const canonical = rendererService.renderDocument(file).url;
+				assert.notStrictEqual(canonical, file.uri);
+				meta.mediaProxyBypassInstances = [file.userHost!];
+				for (const anon of [false, true]) {
+					envOption.anon = anon;
+					assert.strictEqual(rendererService.renderDocument(file).url, canonical);
+					assert.strictEqual(rendererService.renderImage(file).url, canonical);
+				}
+			} finally {
+				envOption.anon = originalAnon;
+				meta.mediaProxyBypassInstances = originalHosts;
+			}
+		});
+
 		test('Render image document with dimensions', () => {
 			const rendered = rendererService.renderDocument({
 				id: genAidx(Date.now()),

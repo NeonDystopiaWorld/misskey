@@ -5,6 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { Brackets } from 'typeorm';
+import { browserImageUrl } from '@/util.js';
 import { DI } from '@/di-symbols.js';
 import type { RoleAssignmentsRepository, RolesRepository } from '@/models/_.js';
 import { awaitAll } from '@/misc/prelude/await-all.js';
@@ -60,7 +61,7 @@ export class RoleEntityService {
 			name: role.name,
 			description: role.description,
 			color: role.color,
-			iconUrl: role.iconUrl,
+			iconUrl: browserImageUrl(role.iconUrl),
 			target: role.target,
 			condFormula: role.condFormula,
 			isPublic: role.isPublic,

@@ -277,7 +277,7 @@ export async function createCroppedImageDriveFileFromImageDriveFile(imageDriveFi
 	aspectRatio: number | null;
 }): Promise<Misskey.entities.DriveFile> {
 	return new Promise((resolve, reject) => {
-		const imgUrl = getProxiedImageUrl(imageDriveFile.url, undefined, true);
+		const imgUrl = getProxiedImageUrl(imageDriveFile.url, undefined, { mustOrigin: true });
 		const image = new Image();
 		image.src = imgUrl;
 		image.onload = () => {
