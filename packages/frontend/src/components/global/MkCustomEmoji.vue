@@ -87,14 +87,14 @@ const rawUrl = computed(() => {
 const url = computed(() => {
 	if (rawUrl.value == null) return undefined;
 
-	const proxied =
-		(isCustomEmojiImagePath(rawUrl.value) || (props.useOriginalSize && isLocal.value))
+	const proxied = isCustomEmojiImagePath(rawUrl.value)
+		? rawUrl.value + (props.useOriginalSize ? '?original=1' : '')
+		: props.useOriginalSize && isLocal.value
 			? rawUrl.value
 			: getProxiedImageUrl(
 				rawUrl.value,
 				props.useOriginalSize ? undefined : 'emoji',
-				false,
-				true,
+				{ noFallback: true },
 			);
 	return prefer.s.disableShowingAnimatedImages
 		? getStaticImageUrl(proxied)

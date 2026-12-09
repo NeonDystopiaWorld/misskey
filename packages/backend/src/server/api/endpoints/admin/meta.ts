@@ -596,6 +596,11 @@ export const meta = {
 				type: 'boolean',
 				optional: false, nullable: false,
 			},
+			mediaProxyBypassInstances: {
+				type: 'array',
+				optional: false, nullable: false,
+				items: { type: 'string', optional: false, nullable: false },
+			},
 			signToActivityPubGet: {
 				type: 'boolean',
 				optional: false, nullable: false,
@@ -775,6 +780,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				singleUserMode: instance.singleUserMode,
 				ugcVisibilityForVisitor: instance.ugcVisibilityForVisitor,
 				proxyRemoteFiles: instance.proxyRemoteFiles,
+				mediaProxyBypassInstances: instance.mediaProxyBypassInstances,
 				signToActivityPubGet: instance.signToActivityPubGet,
 				allowExternalApRedirect: instance.allowExternalApRedirect,
 				enableRemoteNotesCleaning: instance.enableRemoteNotesCleaning,

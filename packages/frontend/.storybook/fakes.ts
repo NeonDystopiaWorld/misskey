@@ -420,6 +420,7 @@ export function emoji(params?: {
 		name: name,
 		host: params?.host ?? null,
 		uri: params?.uri ?? null,
+		url: params?.publicUrl ?? image,
 		publicUrl: params?.publicUrl ?? image,
 		originalUrl: params?.originalUrl ?? image,
 		type: params?.type ?? 'image/png',

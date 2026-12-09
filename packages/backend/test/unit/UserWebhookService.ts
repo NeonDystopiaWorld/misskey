@@ -16,6 +16,10 @@ import { DI } from '@/di-symbols.js';
 import { QueueService } from '@/core/QueueService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { UserWebhookService } from '@/core/UserWebhookService.js';
+import { envOption } from '@/env.js';
+import { removeDomain } from '@/util.js';
+import type { Config } from '@/config.js';
+import type { Packed } from '@/misc/json-schema.js';
 
 describe('UserWebhookService', () => {
 	let app: TestingModule;
@@ -255,6 +259,22 @@ describe('UserWebhookService', () => {
 		});
 
 		describe('enqueueUserWebhook', () => {
+			test('keeps absolute URLs in queued webhooks on an anonymous-network worker', async () => {
+				const webhook = await createWebhook({ active: true, on: ['followed'] });
+				const url = app.get<Config>(DI.config).url + '/files/avatar.png';
+				const originalAnon = envOption.anon;
+				try {
+					envOption.anon = true;
+					expect(removeDomain(url)).toBe('/files/avatar.png');
+					await service.enqueueUserWebhook(webhook.userId, 'followed', async () => ({
+						user: { avatarUrl: removeDomain(url) } as Packed<'UserLite'>,
+					}));
+					expect(queueService.userWebhookDeliver).toHaveBeenCalledWith(webhook, 'followed', { user: { avatarUrl: url } });
+				} finally {
+					envOption.anon = originalAnon;
+				}
+			});
+
 			test('キューに追加成功', async () => {
 				const webhook = await createWebhook({
 					active: true,

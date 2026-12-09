@@ -12,7 +12,7 @@ import { describe, beforeAll, afterAll, test, expect, vi } from 'vitest';
 import { Blob } from 'node-fetch';
 import { api, castAsError, initTestDb, post, relativeFetch, role, signup, simpleGet, uploadFile } from '../utils.js';
 import type * as misskey from 'misskey-js';
-import { MiUser } from '@/models/_.js';
+import { MiEmoji, MiInstance, MiUser } from '@/models/_.js';
 
 const waitForPushToTlOptions = { timeout: 3000, interval: 25 };
 
@@ -29,6 +29,81 @@ describe('Endpoints', () => {
 		dave = await signup({ username: 'dave' });
 		await api('admin/update-meta', { federation: 'all' }, alice as misskey.entities.SignupResponse);
 	}, 1000 * 60 * 2);
+
+	test('anonymous network mode is in page metadata only', async () => {
+		const enabled = Boolean(process.env.MK_ANON);
+		for (const detail of [false, true]) {
+			const res = await api('meta', { detail });
+			expect(res.status).toBe(200);
+			expect(res.body).not.toHaveProperty('isOnAnonymousNetwork');
+			expect(res.body).not.toHaveProperty('mediaProxyBypassInstances');
+		}
+
+		for (const path of ['/', `/embed/user-timeline/${alice.id}`]) {
+			const res = await relativeFetch(path);
+			expect(res.status).toBe(200);
+			const html = await res.text();
+			const json = html.match(/<script\b[^>]*\bid="misskey_meta"[^>]*>([^<]*)<\/script>/)?.[1];
+			expect(JSON.parse(json ?? 'null')).toHaveProperty('isOnAnonymousNetwork', enabled);
+		}
+	});
+
+	test('admin media proxy instance selections round trip', async () => {
+		const hosts = ['social.example', 'photos.example'];
+		const image = 'https://cdn.example/icon.png';
+		const emojiName = '猫+photo' + 'x'.repeat(100);
+		const connection = await initTestDb(true);
+		try {
+			await connection.getRepository(MiInstance).insert(hosts.map((host, index) => ({
+				id: `media-picker-${index}`, host, firstRetrievedAt: new Date(), iconUrl: image, faviconUrl: image,
+			})));
+			await connection.getRepository(MiEmoji).insert(hosts.map((host, index) => ({
+				id: 'media-emoji-' + index, host, name: emojiName, originalUrl: image,
+			})));
+		} finally {
+			await connection.destroy();
+		}
+		const matches = await api('federation/instances', { host: 'photos.example' }, alice);
+		expect(matches.body.map(instance => instance.host)).toEqual([hosts[1]]);
+		expect((await api('admin/update-meta', {
+			mediaProxyBypassInstances: [' SOCIAL.example ', hosts[1], hosts[0]],
+		}, alice)).status).toBe(204);
+		expect((await api('admin/meta', {}, alice)).body.mediaProxyBypassInstances).toEqual(hosts);
+		expect((await api('admin/update-meta', { mediaProxyBypassInstances: ['unknown.example'] }, alice)).status).toBe(400);
+		expect((await api('admin/meta', {}, alice)).body.mediaProxyBypassInstances).toEqual(hosts);
+		expect((await api('admin/update-meta', { mediaProxyBypassInstances: [hosts[1]] }, alice)).status).toBe(204);
+		expect((await api('admin/meta', {}, alice)).body.mediaProxyBypassInstances).toEqual([hosts[1]]);
+		for (const host of hosts) {
+			const direct = host === hosts[1] && !process.env.MK_ANON;
+			const instance = await api('federation/show-instance', { host });
+			assert.ok(instance.body?.iconUrl);
+			expect(instance.body.faviconUrl).toBe(instance.body.iconUrl);
+			const icon = new URL(instance.body.iconUrl, 'https://local.example');
+			const emojis = await api('admin/emoji/list-remote', { host }, alice);
+			const displayUrl = emojis.body[0].url;
+			const path = '/emoji/' + encodeURIComponent(emojiName) + '@' + host + '.webp';
+			expect(new URL(displayUrl, 'https://local.example').pathname).toBe(path);
+			expect(displayUrl.startsWith('/')).toBe(Boolean(process.env.MK_ANON));
+			const emoji = await relativeFetch(path, { redirect: 'manual' });
+			expect(emoji.status).toBe(302);
+			const still = await relativeFetch(path + '?static=1', { redirect: 'manual' });
+			const stillUrl = new URL(still.headers.get('location')!, 'https://local.example');
+			expect(stillUrl.searchParams.get('static')).toBe('1');
+			expect(stillUrl.searchParams.get('url')).toBe(image);
+			expect(emoji.headers.get('cache-control')).toBe('no-store');
+			const location = new URL(emoji.headers.get('location')!, 'https://local.example');
+			for (const url of [icon, location]) {
+				if (direct) {
+					expect(url.href).toBe(image);
+				} else {
+					expect(url.pathname).toMatch(/^\/proxy\//);
+					expect(url.searchParams.get('url')).toBe(image);
+				}
+			}
+		}
+		expect((await api('admin/update-meta', { mediaProxyBypassInstances: [] }, alice)).status).toBe(204);
+		expect((await api('admin/meta', {}, alice)).body.mediaProxyBypassInstances).toEqual([]);
+	});
 
 	describe('signup', () => {
 		test('不正なユーザー名でアカウントが作成できない', async () => {

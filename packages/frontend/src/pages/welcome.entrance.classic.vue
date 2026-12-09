@@ -20,7 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkMarqueeText :duration="40">
 			<MkA v-for="instance in instances" :key="instance.id" :class="$style.federationInstance" :to="`/instance-info/${instance.host}`" behavior="window">
 				<!--<MkInstanceCardMini :instance="instance"/>-->
-				<img v-if="instance.iconUrl" :class="$style.federationInstanceIcon" :src="getInstanceIcon(instance)" alt=""/>
+				<img v-if="instance.iconUrl" :class="$style.federationInstanceIcon" :src="instance.iconUrl" alt=""/>
 				<span class="_monospace">{{ instance.host }}</span>
 			</MkA>
 		</MkMarqueeText>
@@ -37,18 +37,9 @@ import MkFeaturedPhotos from '@/components/MkFeaturedPhotos.vue';
 import misskeysvg from '/client-assets/misskey.svg';
 import { misskeyApiGet } from '@/utility/misskey-api.js';
 import MkVisitorDashboard from '@/components/MkVisitorDashboard.vue';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { instance as meta } from '@/instance.js';
 
 const instances = ref<Misskey.entities.FederationInstance[]>();
-
-function getInstanceIcon(instance: Misskey.entities.FederationInstance): string {
-	if (!instance.iconUrl) {
-		return '';
-	}
-
-	return getProxiedImageUrl(instance.iconUrl, 'preview');
-}
 
 misskeyApiGet('federation/instances', {
 	sort: '+pubSub',

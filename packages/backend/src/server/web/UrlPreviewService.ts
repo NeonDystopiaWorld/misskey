@@ -11,6 +11,7 @@ import { HttpRequestService } from '@/core/HttpRequestService.js';
 import type Logger from '@/logger.js';
 import { deepClone } from '@/misc/clone.js';
 import { query } from '@/misc/prelude/url.js';
+import { canServeImageDirectly, getBrowserMediaProxy } from '@/misc/media-proxy.js';
 import { MemoryKVCache } from '@/misc/cache.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { UtilityService } from '@/core/UtilityService.js';
@@ -44,8 +45,9 @@ export class UrlPreviewService implements OnApplicationShutdown {
 
 	@bindThis
 	private wrap(url?: string | null): string | null {
+		if (url && canServeImageDirectly(url, this.meta.mediaProxyBypassInstances)) return url;
 		return url != null
-			? `${this.config.mediaProxy}/preview.webp?${query({
+			? `${getBrowserMediaProxy(this.config)}/preview.webp?${query({
 				url,
 				preview: '1',
 			})}`
