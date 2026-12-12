@@ -348,23 +348,19 @@ export class UserFollowingService implements OnModuleInit {
 
 		if (this.userEntityService.isLocalUser(follower) && !silent) {
 			// Publish follow event
-			const packUser = () => this.userEntityService.pack(followee.id, follower, { schema: 'UserDetailedNotMe' });
-			packUser().then(async packed => {
+			this.userEntityService.pack(followee.id, follower, {
+				schema: 'UserDetailedNotMe',
+			}).then(async packed => {
 				this.globalEventService.publishMainStream(follower.id, 'follow', packed);
-				this.webhookService.enqueueUserWebhook(follower.id, 'follow', async () => ({
-					user: await packUser(),
-				}));
+				this.webhookService.enqueueUserWebhook(follower.id, 'follow', { user: packed });
 			});
 		}
 
 		// Publish followed event
 		if (this.userEntityService.isLocalUser(followee)) {
-			const packUser = () => this.userEntityService.pack(follower.id, followee);
-			packUser().then(async packed => {
+			this.userEntityService.pack(follower.id, followee).then(async packed => {
 				this.globalEventService.publishMainStream(followee.id, 'followed', packed);
-				this.webhookService.enqueueUserWebhook(followee.id, 'followed', async () => ({
-					user: await packUser(),
-				}));
+				this.webhookService.enqueueUserWebhook(followee.id, 'followed', { user: packed });
 			});
 
 			// 通知を作成
@@ -407,12 +403,11 @@ export class UserFollowingService implements OnModuleInit {
 
 		if (!silent && this.userEntityService.isLocalUser(follower)) {
 			// Publish unfollow event
-			const packUser = () => this.userEntityService.pack(followee.id, follower, { schema: 'UserDetailedNotMe' });
-			packUser().then(async packed => {
+			this.userEntityService.pack(followee.id, follower, {
+				schema: 'UserDetailedNotMe',
+			}).then(async packed => {
 				this.globalEventService.publishMainStream(follower.id, 'unfollow', packed);
-				this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', async () => ({
-					user: await packUser(),
-				}));
+				this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', { user: packed });
 			});
 		}
 
@@ -794,13 +789,12 @@ export class UserFollowingService implements OnModuleInit {
 	 */
 	@bindThis
 	private async publishUnfollow(followee: Both, follower: Local): Promise<void> {
-		const packUser = () => this.userEntityService.pack(followee.id, follower, { schema: 'UserDetailedNotMe' });
-		const packedFollowee = await packUser();
+		const packedFollowee = await this.userEntityService.pack(followee.id, follower, {
+			schema: 'UserDetailedNotMe',
+		});
 
 		this.globalEventService.publishMainStream(follower.id, 'unfollow', packedFollowee);
-		this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', async () => ({
-			user: await packUser(),
-		}));
+		this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', { user: packedFollowee });
 	}
 
 	@bindThis

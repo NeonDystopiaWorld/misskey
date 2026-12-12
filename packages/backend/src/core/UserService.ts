@@ -7,7 +7,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { FollowingsRepository, UsersRepository } from '@/models/_.js';
 import type { MiUser } from '@/models/User.js';
 import { DI } from '@/di-symbols.js';
-import { packForNonBrowser } from '@/misc/media-proxy.js';
 import { bindThis } from '@/decorators.js';
 import { SystemWebhookService } from '@/core/SystemWebhookService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
@@ -63,7 +62,7 @@ export class UserService {
 	 */
 	@bindThis
 	public async notifySystemWebhook(user: MiUser, type: 'userCreated') {
-		const packedUser = await packForNonBrowser(() => this.userEntityService.pack(user, null, { schema: 'UserLite' }));
+		const packedUser = await this.userEntityService.pack(user, null, { schema: 'UserLite' });
 		return this.systemWebhookService.enqueueSystemWebhook(type, packedUser);
 	}
 }

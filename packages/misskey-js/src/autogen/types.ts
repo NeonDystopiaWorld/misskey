@@ -5227,7 +5227,6 @@ export type components = {
             name: string;
             /** @description The local host is represented with `null`. */
             host: string | null;
-            url: string;
             publicUrl: string;
             originalUrl: string;
             uri: string | null;
@@ -9645,7 +9644,6 @@ export interface operations {
                         /** @enum {string} */
                         ugcVisibilityForVisitor: 'all' | 'local' | 'none';
                         proxyRemoteFiles: boolean;
-                        mediaProxyBypassInstances: string[];
                         signToActivityPubGet: boolean;
                         allowExternalApRedirect: boolean;
                         enableRemoteNotesCleaning: boolean;
@@ -13166,7 +13164,6 @@ export interface operations {
                     /** @enum {string} */
                     ugcVisibilityForVisitor?: 'all' | 'local' | 'none';
                     proxyRemoteFiles?: boolean;
-                    mediaProxyBypassInstances?: string[];
                     signToActivityPubGet?: boolean;
                     allowExternalApRedirect?: boolean;
                     enableRemoteNotesCleaning?: boolean;

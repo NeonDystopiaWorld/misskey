@@ -256,7 +256,7 @@ async function createTextureFromUrl(imageUrl: string | null) {
 		img.crossOrigin = 'anonymous';
 		img.onload = () => resolve(img);
 		img.onerror = reject;
-		img.src = getProxiedImageUrl(imageUrl, undefined, { mustOrigin: true }); // CORS対策
+		img.src = getProxiedImageUrl(imageUrl); // CORS対策
 	}).catch(() => null);
 
 	if (image == null) return null;

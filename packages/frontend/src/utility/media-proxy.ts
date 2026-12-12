@@ -17,6 +17,14 @@ export function getProxiedImageUrl(...args: Parameters<MediaProxy['getProxiedIma
 	return _mediaProxy.getProxiedImageUrl(...args);
 }
 
+export function getProxiedImageUrlNullable(...args: Parameters<MediaProxy['getProxiedImageUrlNullable']>): string | null {
+	if (_mediaProxy == null) {
+		_mediaProxy = new MediaProxy(instance, url);
+	}
+
+	return _mediaProxy.getProxiedImageUrlNullable(...args);
+}
+
 export function getStaticImageUrl(...args: Parameters<MediaProxy['getStaticImageUrl']>): string {
 	if (_mediaProxy == null) {
 		_mediaProxy = new MediaProxy(instance, url);

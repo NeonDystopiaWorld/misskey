@@ -28,6 +28,7 @@ import MkContainer from '@/components/MkContainer.vue';
 import MkTagCloud from '@/components/MkTagCloud.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { getProxiedImageUrlNullable } from '@/utility/media-proxy.js';
 import { i18n } from '@/i18n.js';
 
 const name = 'instanceCloud';
@@ -72,7 +73,7 @@ useInterval(() => {
 });
 
 function getInstanceIcon(instance: Misskey.entities.FederationInstance): string {
-	return instance.iconUrl ?? instance.faviconUrl ?? '/client-assets/dummy.png';
+	return getProxiedImageUrlNullable(instance.iconUrl, 'preview') ?? getProxiedImageUrlNullable(instance.faviconUrl, 'preview') ?? '/client-assets/dummy.png';
 }
 
 defineExpose<WidgetComponentExpose>({

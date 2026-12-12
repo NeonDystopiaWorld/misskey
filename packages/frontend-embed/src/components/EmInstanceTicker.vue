@@ -16,6 +16,7 @@ import { computed, inject } from 'vue';
 import { DI } from '@/di.js';
 
 const serverMetadata = inject(DI.serverMetadata)!;
+const mediaProxy = inject(DI.mediaProxy)!;
 
 const props = defineProps<{
 	instance?: {
@@ -31,7 +32,7 @@ const instance = props.instance ?? {
 	themeColor: (window.document.querySelector('meta[name="theme-color-orig"]') as HTMLMetaElement)?.content,
 };
 
-const faviconUrl = computed(() => props.instance ? props.instance.faviconUrl : serverMetadata.iconUrl ?? '/favicon.ico');
+const faviconUrl = computed(() => props.instance ? mediaProxy.getProxiedImageUrlNullable(props.instance.faviconUrl, 'preview') : mediaProxy.getProxiedImageUrlNullable(serverMetadata.iconUrl, 'preview') ?? '/favicon.ico');
 
 const themeColor = props.instance?.themeColor ?? serverMetadata.themeColor ?? '#777777';
 

@@ -8,13 +8,12 @@ import { promises as fsp } from 'node:fs';
 import { languages } from 'i18n/const';
 import { Injectable, Inject } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
-import { envOption } from '@/env.js';
 import { bindThis } from '@/decorators.js';
 import { htmlSafeJsonStringify } from '@/misc/json-stringify-html-safe.js';
 import { MetaEntityService } from '@/core/entities/MetaEntityService.js';
 import type { Config } from '@/config.js';
 import type { MiMeta } from '@/models/Meta.js';
-import { browserImageUrl } from '@/util.js';
+import { removeDomain } from '@/util.js';
 import type { FastifyReply } from 'fastify';
 import type { Manifest } from 'vite';
 import type { CommonData, ViteFiles } from './views/_.js';
@@ -160,17 +159,14 @@ export class HtmlTemplateService {
 			config: this.config,
 			langs: [...languages],
 			instanceName: this.meta.name ?? 'Misskey',
-			icon: browserImageUrl(this.meta.iconUrl),
-			appleTouchIcon: browserImageUrl(this.meta.app512IconUrl),
+			icon: removeDomain(this.meta.iconUrl),
+			appleTouchIcon: removeDomain(this.meta.app512IconUrl),
 			themeColor: this.meta.themeColor,
-			serverErrorImageUrl: browserImageUrl(this.meta.serverErrorImageUrl ?? 'https://xn--931a.moe/assets/error.jpg'),
-			infoImageUrl: browserImageUrl(this.meta.infoImageUrl ?? 'https://xn--931a.moe/assets/info.jpg'),
-			notFoundImageUrl: browserImageUrl(this.meta.notFoundImageUrl ?? 'https://xn--931a.moe/assets/not-found.jpg'),
+			serverErrorImageUrl: removeDomain(this.meta.serverErrorImageUrl) ?? 'https://xn--931a.moe/assets/error.jpg',
+			infoImageUrl: removeDomain(this.meta.infoImageUrl) ?? 'https://xn--931a.moe/assets/info.jpg',
+			notFoundImageUrl: removeDomain(this.meta.notFoundImageUrl) ?? 'https://xn--931a.moe/assets/not-found.jpg',
 			instanceUrl: this.config.url,
-			metaJson: htmlSafeJsonStringify({
-				...await this.metaEntityService.packDetailed(this.meta),
-				isOnAnonymousNetwork: envOption.anon,
-			}),
+			metaJson: htmlSafeJsonStringify(await this.metaEntityService.packDetailed(this.meta)),
 			now: Date.now(),
 			federationEnabled: this.meta.federation !== 'none',
 			frontendViteFiles: this.frontendViteFiles,

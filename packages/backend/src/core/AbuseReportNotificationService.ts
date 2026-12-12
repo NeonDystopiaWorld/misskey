@@ -8,7 +8,6 @@ import { Brackets, In, IsNull, Not } from 'typeorm';
 import * as Redis from 'ioredis';
 import sanitizeHtml from 'sanitize-html';
 import { DI } from '@/di-symbols.js';
-import { packForNonBrowser } from '@/misc/media-proxy.js';
 import { bindThis } from '@/decorators.js';
 import { GlobalEvents, GlobalEventService } from '@/core/GlobalEventService.js';
 import type {
@@ -141,7 +140,7 @@ export class AbuseReportNotificationService implements OnApplicationShutdown {
 			return;
 		}
 
-		const usersMap = await packForNonBrowser(() => this.userEntityService.packMany(
+		const usersMap = await this.userEntityService.packMany(
 			[
 				...new Set([
 					...abuseReports.map(it => it.reporter ?? it.reporterId),
@@ -151,7 +150,7 @@ export class AbuseReportNotificationService implements OnApplicationShutdown {
 			],
 			null,
 			{ schema: 'UserLite' },
-		)).then(it => new Map(it.map(it => [it.id, it])));
+		).then(it => new Map(it.map(it => [it.id, it])));
 		const convertedReports = abuseReports.map(it => {
 			return {
 				...it,

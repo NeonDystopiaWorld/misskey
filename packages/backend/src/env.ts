@@ -11,7 +11,7 @@ const envOption = {
 	verbose: false,
 	withLogTime: false,
 	quiet: false,
-	anon: false,
+	domainRewrite: false,
 	// Disable CAPTCHA for specific environments (i2p)
 	disableCaptcha: false,
 	enableCrossOriginIsolation: false,

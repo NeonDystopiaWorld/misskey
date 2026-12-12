@@ -25,8 +25,6 @@ import {
 } from '@/models/User.js';
 import type {
 	BlockingsRepository,
-	DriveFilesRepository,
-	MiDriveFile,
 	FollowingsRepository,
 	FollowRequestsRepository,
 	MiFollowing,
@@ -50,10 +48,7 @@ import type { AnnouncementService } from '@/core/AnnouncementService.js';
 import type { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { AvatarDecorationService } from '@/core/AvatarDecorationService.js';
 import { ChatService } from '@/core/ChatService.js';
-import { browserImageUrl, removeDomain } from '@/util.js';
-import { isPackingForBrowser, getBrowserImageUrl, getInstanceIconUrl } from '@/misc/media-proxy.js';
-import { envOption } from '@/env.js';
-import type { DriveFileEntityService } from './DriveFileEntityService.js';
+import { removeDomain } from '@/util.js';
 import type { OnModuleInit } from '@nestjs/common';
 import type { NoteEntityService } from './NoteEntityService.js';
 import type { PageEntityService } from './PageEntityService.js';
@@ -91,7 +86,6 @@ export type UserRelation = {
 
 @Injectable()
 export class UserEntityService implements OnModuleInit {
-	private driveFileEntityService: DriveFileEntityService;
 	private apPersonService: ApPersonService;
 	private noteEntityService: NoteEntityService;
 	private pageEntityService: PageEntityService;
@@ -117,9 +111,6 @@ export class UserEntityService implements OnModuleInit {
 
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
-
-		@Inject(DI.driveFilesRepository)
-		private driveFilesRepository: DriveFilesRepository,
 
 		@Inject(DI.userSecurityKeysRepository)
 		private userSecurityKeysRepository: UserSecurityKeysRepository,
@@ -151,7 +142,6 @@ export class UserEntityService implements OnModuleInit {
 	}
 
 	onModuleInit() {
-		this.driveFileEntityService = this.moduleRef.get('DriveFileEntityService');
 		this.apPersonService = this.moduleRef.get('ApPersonService');
 		this.noteEntityService = this.moduleRef.get('NoteEntityService');
 		this.pageEntityService = this.moduleRef.get('PageEntityService');
@@ -396,34 +386,10 @@ export class UserEntityService implements OnModuleInit {
 	@bindThis
 	public getIdenticonUrl(user: MiUser): string {
 		if ((user.host == null || user.host === this.config.host) && user.username.includes('.') && this.meta.iconUrl) { // ローカルのシステムアカウントの場合
-			return browserImageUrl(this.meta.iconUrl);
+			return this.meta.iconUrl;
 		} else {
-			return removeDomain(`${this.config.url}/identicon/${user.username.toLowerCase()}@${user.host ?? this.config.host}`);
+			return `${this.config.url}/identicon/${user.username.toLowerCase()}@${user.host ?? this.config.host}`;
 		}
-	}
-
-	private async getProfileImages(users: MiUser[], includeBanner: boolean): Promise<Map<string, MiDriveFile>> {
-		if (!isPackingForBrowser() || (!envOption.anon && !this.meta.mediaProxyBypassInstances?.length)) return new Map();
-		const ids = users.filter(user => user.host != null)
-			.flatMap(user => includeBanner ? [user.avatarId, user.bannerId] : [user.avatarId])
-			.filter((id): id is string => id != null);
-		if (ids.length === 0) return new Map();
-		const files = await this.driveFilesRepository.find({
-			where: { id: In([...new Set(ids)]) },
-			select: { id: true, type: true, userHost: true, uri: true, isLink: true, url: true },
-		});
-		return new Map(files.map(file => [file.id, file]));
-	}
-
-	private profileImageUrl(id: string | null, storedUrl: string | null, files: Map<string, MiDriveFile>, mode?: 'avatar'): string | null {
-		if (id == null) return null;
-		const file = files.get(id);
-		return removeDomain((file && this.driveFileEntityService.getRemoteImageUrl(file, mode)) ?? getBrowserImageUrl(storedUrl, this.config));
-	}
-
-	public async getAvatarUrl(user: MiUser): Promise<string> {
-		const files = await this.getProfileImages([user], false);
-		return this.profileImageUrl(user.avatarId, user.avatarUrl, files, 'avatar') ?? this.getIdenticonUrl(user);
 	}
 
 	@bindThis
@@ -447,7 +413,6 @@ export class UserEntityService implements OnModuleInit {
 			userRelations?: Map<MiUser['id'], UserRelation>,
 			userMemos?: Map<MiUser['id'], string | null>,
 			pinNotes?: Map<MiUser['id'], MiUserNotePining[]>,
-			profileImages?: Map<string, MiDriveFile>,
 		},
 	): Promise<Packed<S>> {
 		const opts = Object.assign({
@@ -458,7 +423,6 @@ export class UserEntityService implements OnModuleInit {
 		const user = typeof src === 'object' ? src : await this.usersRepository.findOneByOrFail({ id: src });
 
 		const isDetailed = opts.schema !== 'UserLite';
-		const profileImages = opts.profileImages ?? await this.getProfileImages([user], isDetailed);
 		const meId = me ? me.id : null;
 		const isMe = meId === user.id;
 		const iAmModerator = me ? await this.roleService.isModerator(me as MiUser) : false;
@@ -525,7 +489,7 @@ export class UserEntityService implements OnModuleInit {
 			name: user.name,
 			username: user.username,
 			host: user.host,
-			avatarUrl: this.profileImageUrl(user.avatarId, user.avatarUrl, profileImages, 'avatar') ?? this.getIdenticonUrl(user),
+			avatarUrl: (user.avatarId == null ? null : removeDomain(user.avatarUrl)) ?? this.getIdenticonUrl(user),
 			avatarBlurhash: (user.avatarId == null ? null : user.avatarBlurhash),
 			avatarDecorations: user.avatarDecorations.length > 0 ? this.avatarDecorationService.getAll().then(decorations => user.avatarDecorations.filter(ud => decorations.some(d => d.id === ud.id)).map(ud => ({
 				id: ud.id,
@@ -533,7 +497,7 @@ export class UserEntityService implements OnModuleInit {
 				flipH: ud.flipH || undefined,
 				offsetX: ud.offsetX || undefined,
 				offsetY: ud.offsetY || undefined,
-				url: browserImageUrl(decorations.find(d => d.id === ud.id)!.url),
+				url: removeDomain(decorations.find(d => d.id === ud.id)!.url),
 			}))) : [],
 			isBot: user.isBot,
 			isCat: user.isCat,
@@ -544,8 +508,8 @@ export class UserEntityService implements OnModuleInit {
 				name: instance.name,
 				softwareName: instance.softwareName,
 				softwareVersion: instance.softwareVersion,
-				iconUrl: getInstanceIconUrl(instance.iconUrl, instance.host, this.config, this.meta.mediaProxyBypassInstances),
-				faviconUrl: getInstanceIconUrl(instance.faviconUrl, instance.host, this.config, this.meta.mediaProxyBypassInstances),
+				iconUrl: removeDomain(instance.iconUrl),
+				faviconUrl: removeDomain(instance.faviconUrl),
 				themeColor: instance.themeColor,
 			} : undefined) : undefined,
 			emojis: this.customEmojiService.populateEmojis(user.emojis, user.host),
@@ -556,7 +520,7 @@ export class UserEntityService implements OnModuleInit {
 				.sort((a, b) => b.displayOrder - a.displayOrder)
 				.map((r) => ({
 					name: r.name,
-					iconUrl: browserImageUrl(r.iconUrl),
+					iconUrl: r.iconUrl,
 					displayOrder: r.displayOrder,
 				})),
 			) : undefined,
@@ -572,7 +536,7 @@ export class UserEntityService implements OnModuleInit {
 				createdAt: this.idService.parse(user.id).date.toISOString(),
 				updatedAt: user.updatedAt ? user.updatedAt.toISOString() : null,
 				lastFetchedAt: user.lastFetchedAt ? user.lastFetchedAt.toISOString() : null,
-				bannerUrl: this.profileImageUrl(user.bannerId, user.bannerUrl, profileImages),
+				bannerUrl: user.bannerId == null ? null : removeDomain(user.bannerUrl),
 				bannerBlurhash: user.bannerId == null ? null : user.bannerBlurhash,
 				isLocked: user.isLocked,
 				isSilenced: this.roleService.getUserPolicies(user.id).then(r => !r.canPublicNote),
@@ -601,7 +565,7 @@ export class UserEntityService implements OnModuleInit {
 					id: role.id,
 					name: role.name,
 					color: role.color,
-					iconUrl: browserImageUrl(role.iconUrl),
+					iconUrl: removeDomain(role.iconUrl),
 					description: role.description,
 					isModerator: role.isModerator,
 					isAdministrator: role.isAdministrator,
@@ -723,7 +687,6 @@ export class UserEntityService implements OnModuleInit {
 		let pinNotes: Map<MiUser['id'], MiUserNotePining[]> = new Map();
 
 		const schema = (options?.schema ?? 'UserLite') as S;
-		const profileImages = await this.getProfileImages(_users, schema !== 'UserLite');
 		if (schema !== 'UserLite') {
 			profilesMap = await this.userProfilesRepository.findBy({ userId: In(_userIds) })
 				.then(profiles => new Map(profiles.map(p => [p.userId, p])));
@@ -764,7 +727,6 @@ export class UserEntityService implements OnModuleInit {
 					...options,
 					schema,
 					userProfile: profilesMap?.get(u.id),
-					profileImages,
 					userRelations: userRelations,
 					userMemos: userMemos,
 					pinNotes: pinNotes,

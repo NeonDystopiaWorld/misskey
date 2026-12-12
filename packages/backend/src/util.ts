@@ -3,64 +3,27 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { MiEmoji } from './models/Emoji.js';
 import { loadConfig } from './config.js';
-import { getBrowserImageUrl, isPackingForBrowser } from './misc/media-proxy.js';
 import { envOption } from './env.js';
 
 const config = loadConfig();
 
 /**
- * Use a relative same-origin URL when packing a browser response in anonymous network mode.
+ * This function removes the domain part from a URL if it matches the configured domain.
  * @param url The URL to process.
  */
 export function removeDomain(url: null): null;
 export function removeDomain(url: string): string;
 export function removeDomain(url: string | null): string | null;
 export function removeDomain(url: string | null): string | null {
-	if (!isPackingForBrowser() || !envOption.anon) {
+	if (!envOption.domainRewrite) {
 		return url;
 	}
 
-	if (url === config.url) return '/';
-	if (url?.startsWith(config.url + '/')) {
-		const path = url.slice(config.url.length);
-		return path.startsWith('//') ? '/.' + path : path;
+	if (url && url.startsWith(config.url)) {
+		return url.slice(config.url.length) || '/';
 	}
 	return url;
-}
-
-export function browserImageUrl(url: string): string;
-export function browserImageUrl(url: string | null): string | null;
-export function browserImageUrl(url: string | null): string | null {
-	return removeDomain(getBrowserImageUrl(url, config));
-}
-
-export function getEmojiImageUrl(emoji: Pick<MiEmoji, 'name' | 'host' | 'publicUrl' | 'originalUrl'>): string {
-	if (emoji.host && isPackingForBrowser()) {
-		return removeDomain(config.url + '/emoji/' + encodeURIComponent(emoji.name) + '@' + encodeURIComponent(emoji.host) + '.webp');
-	}
-	return browserImageUrl(emoji.publicUrl || emoji.originalUrl);
-}
-
-// Redis events may have been packed by a clearnet worker using direct image URLs.
-export function proxyStreamImage(this: Record<string, unknown>, key: string, value: unknown): unknown {
-	if ((key === 'emojis' || key === 'reactionEmojis') && value && typeof value === 'object' && !Array.isArray(value)) {
-		return Object.fromEntries(Object.entries(value).map(([name, url]) => [name, typeof url === 'string' ? browserImageUrl(url) : url]));
-	}
-	if (key === 'avatarDecorations' && Array.isArray(value)) {
-		return value.map(decoration => ({ ...decoration, url: browserImageUrl(decoration.url) }));
-	}
-	if (typeof value !== 'string') return value;
-	const isImageFile = typeof this.type === 'string' && this.type.startsWith('image/');
-	const isEmoji = typeof this.name === 'string' && (this.name.includes('@') || Array.isArray(this.aliases));
-	const isImage = key === 'avatarUrl' || key === 'bannerUrl' || key === 'thumbnailUrl' || key === 'iconUrl' || key === 'faviconUrl' ||
-		(key === 'url' && (isImageFile || isEmoji));
-	if (!isImage) return value;
-	const url = URL.parse(value, config.url);
-	if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return null;
-	if (url.origin === config.url) return removeDomain(url.href);
-	return '/proxy/image.webp?url=' + encodeURIComponent(url.href);
 }
 
 export type PartialMinote = {
@@ -117,7 +80,8 @@ export async function rewriteMiNotes(
 
 // Preprocess a WebSocket message, rewriting URLs as necessary
 export async function PreprocessWebsocketMessage(data: any): Promise<any> {
-	if (!envOption.anon) return data;
+	// Skip if domain rewrite is disabled
+	if (envOption.domainRewrite === false) return data;
 
 	if (data.channel === 'notesStream') {
 		if (data.message) {

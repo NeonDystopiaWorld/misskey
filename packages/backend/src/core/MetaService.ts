@@ -8,7 +8,6 @@ import { DataSource } from 'typeorm';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import { MiMeta } from '@/models/Meta.js';
-import { MiNeonDystopiaSettings } from '@/models/NeonDystopiaSettings.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { bindThis } from '@/decorators.js';
 import type { GlobalEvents } from '@/core/GlobalEventService.js';
@@ -101,7 +100,6 @@ export class MetaService implements OnApplicationShutdown {
 
 	@bindThis
 	public async update(data: Partial<MiMeta>): Promise<MiMeta> {
-		const { mediaProxyBypassInstances, ...upstreamSettings } = data;
 		let before: MiMeta | undefined;
 
 		const updated = await this.db.transaction(async transactionalEntityManager => {
@@ -113,17 +111,13 @@ export class MetaService implements OnApplicationShutdown {
 
 			before = metas[0];
 
-			if (mediaProxyBypassInstances !== undefined) {
-				await transactionalEntityManager.upsert(MiNeonDystopiaSettings, { id: 'x', mediaProxyBypassInstances }, ['id']);
-			}
-
-			if (!before) {
+			if (before) {
+				await transactionalEntityManager.update(MiMeta, before.id, data);
+			} else {
 				await transactionalEntityManager.save(MiMeta, {
-					...upstreamSettings,
+					...data,
 					id: 'x',
 				});
-			} else if (Object.keys(upstreamSettings).length > 0) {
-				await transactionalEntityManager.update(MiMeta, before.id, upstreamSettings);
 			}
 
 			const afters = await transactionalEntityManager.find(MiMeta, {

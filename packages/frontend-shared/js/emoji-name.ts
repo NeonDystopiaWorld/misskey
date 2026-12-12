@@ -44,19 +44,15 @@ export function isLocalCustomEmojiReaction(reaction: string): boolean {
  * (例: (`name`, `host`) → `/emoji/name@host.webp`、(`name`, null) → `/emoji/name.webp`)
  */
 export function getCustomEmojiImagePath(name: string, host: string | null | undefined): string {
-	const separator = name.lastIndexOf('@');
-	const shortcode = separator < 0 ? name : name.slice(0, separator);
-	const instance = separator < 0 ? host : name.slice(separator + 1);
-	return '/emoji/' + encodeURIComponent(shortcode) + (instance ? '@' + encodeURIComponent(instance) : '') + '.webp';
+	return host ? `/emoji/${name}@${host}.webp` : `/emoji/${name}.webp`;
 }
 
 // `パストラバーサルを受け付けないようにする
-const customEmojiImagePathRegex = /^\/emoji\/(?:[\w!~'()*+.@-]|%[0-9a-fA-F]{2})+\.webp$/;
+const customEmojiImagePathRegex = /^\/emoji\/[\w+\-.@]+\.webp$/;
 
 /**
  * `getCustomEmojiImagePath` が生成する形式の (自サーバーの `/emoji/` エンドポイントを指す) パスかどうかを判定する
  */
 export function isCustomEmojiImagePath(url: string): boolean {
-	const path = url.startsWith(window.location.origin + '/') ? url.slice(window.location.origin.length) : url;
-	return customEmojiImagePathRegex.test(path);
+	return customEmojiImagePathRegex.test(url);
 }

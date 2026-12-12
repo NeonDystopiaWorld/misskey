@@ -18,7 +18,6 @@ import { DI } from '@/di-symbols.js';
 import type Logger from '@/logger.js';
 import * as Acct from '@/misc/acct.js';
 import { genIdenticon } from '@/misc/gen-identicon.js';
-import { canServeImageDirectly, getBrowserMediaProxy } from '@/misc/media-proxy.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { bindThis } from '@/decorators.js';
@@ -164,23 +163,31 @@ export class ServerService implements OnApplicationShutdown {
 		fastify.register(this.oauth2ProviderService.createTokenServer, { prefix: '/oauth/token' });
 		fastify.register(this.healthServerService.createServer, { prefix: '/healthz' });
 
-		fastify.get<{ Params: { '*': string }; Querystring: { static?: string; badge?: string; original?: string; }; }>('/emoji/*', async (request, reply) => {
-			const path = request.params['*'];
+		fastify.get<{ Params: { path: string }; Querystring: { static?: any; badge?: any; }; }>('/emoji/:path(.*)', async (request, reply) => {
+			const path = request.params.path;
 
 			reply.header('Cache-Control', 'public, max-age=86400');
 
-			// Remote names come from ActivityPub and can contain characters outside Misskey's local shortcode alphabet.
-			const match = /^(.+)@([\w.:[\]-]+)\.webp$/u.exec(path) ?? /^([\w+.-]+)\.webp$/.exec(path);
-			if (!match) {
+			if (!path.match(/^[a-zA-Z0-9\-_@\.]+?\.webp$/)) {
 				reply.code(404);
 				return;
 			}
-			const [, name, host] = match;
+
+			const emojiPath = path.replace(/\.webp$/i, '');
+			const pathChunks = emojiPath.split('@');
+
+			if (pathChunks.length > 2) {
+				reply.code(400);
+				return;
+			}
+
+			const name = pathChunks.shift();
+			const host = pathChunks.pop();
 
 			const emoji = await this.emojisRepository.findOneBy({
 				// `@.` is the spec of ReactionService.decodeReaction
 				host: (host === undefined || host === '.') ? IsNull() : host,
-				name,
+				name: name,
 			});
 
 			reply.header('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'');
@@ -194,30 +201,23 @@ export class ServerService implements OnApplicationShutdown {
 				}
 			}
 
-			const imageUrl = emoji.publicUrl || emoji.originalUrl;
-			if (emoji.host) reply.header('Cache-Control', 'no-store');
-			if (emoji.host && !('badge' in request.query) && !('static' in request.query) && canServeImageDirectly(imageUrl, this.meta.mediaProxyBypassInstances, emoji.host)) {
-				return await reply.redirect(imageUrl);
-			}
-
 			let url: URL;
 			if ('badge' in request.query) {
-				url = new URL(`${getBrowserMediaProxy(this.config)}/emoji.png`);
+				url = new URL(`${this.config.mediaProxy}/emoji.png`);
 				// || emoji.originalUrl してるのは後方互換性のため（publicUrlはstringなので??はだめ）
-				url.searchParams.set('url', imageUrl);
+				url.searchParams.set('url', emoji.publicUrl || emoji.originalUrl);
 				url.searchParams.set('badge', '1');
 			} else {
-				const filename = 'original' in request.query ? 'image.webp' : 'emoji.webp';
-				url = new URL(getBrowserMediaProxy(this.config) + '/' + filename);
+				url = new URL(`${this.config.mediaProxy}/emoji.webp`);
 				// || emoji.originalUrl してるのは後方互換性のため（publicUrlはstringなので??はだめ）
-				url.searchParams.set('url', imageUrl);
-				if (!('original' in request.query)) url.searchParams.set('emoji', '1');
+				url.searchParams.set('url', emoji.publicUrl || emoji.originalUrl);
+				url.searchParams.set('emoji', '1');
 				if ('static' in request.query) url.searchParams.set('static', '1');
 			}
 
 			return await reply.redirect(
 				removeDomain(url.toString()),
-				emoji.host ? 302 : 301,
+				301,
 			);
 		});
 
@@ -231,10 +231,10 @@ export class ServerService implements OnApplicationShutdown {
 				},
 			});
 
-			reply.header('Cache-Control', user?.host ? 'no-store' : 'public, max-age=86400');
+			reply.header('Cache-Control', 'public, max-age=86400');
 
 			if (user) {
-				reply.redirect(removeDomain(await this.userEntityService.getAvatarUrl(user)));
+				reply.redirect(removeDomain((user.avatarId == null ? null : user.avatarUrl) ?? this.userEntityService.getIdenticonUrl(user)));
 			} else {
 				reply.redirect('/static-assets/user-unknown.png');
 			}

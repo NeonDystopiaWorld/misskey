@@ -120,12 +120,11 @@ export class UserBlockingService implements OnModuleInit {
 		}
 
 		if (this.userEntityService.isLocalUser(follower) && !silent) {
-			const packUser = () => this.userEntityService.pack(followee, follower, { schema: 'UserDetailedNotMe' });
-			packUser().then(async packed => {
+			this.userEntityService.pack(followee, follower, {
+				schema: 'UserDetailedNotMe',
+			}).then(async packed => {
 				this.globalEventService.publishMainStream(follower.id, 'unfollow', packed);
-				this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', async () => ({
-					user: await packUser(),
-				}));
+				this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', { user: packed });
 			});
 		}
 
