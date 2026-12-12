@@ -31,4 +31,4 @@ git add .
 git commit -m "Merge upstream changes"
 ```
 ## Common issues
- - Import Conflicts: If the conflicts are just in imports, you can copy our imports, accept incoming changes and then add our imports back.
+ - Import Conflicts: If the conflicts are just in imports, you can copy our imports, accept both changes.

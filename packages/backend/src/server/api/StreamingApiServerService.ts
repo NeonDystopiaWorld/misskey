@@ -108,12 +108,9 @@ export class StreamingApiServerService {
 
 		this.redisForSub.on('message', async (_: string, data: string) => {
 			const parsed = JSON.parse(data);
-<<<<<<< HEAD
 			const processedData = await PreprocessWebsocketMessage(parsed);
 			globalEv.emit('message', processedData);
-=======
 			fanout.dispatch(parsed.channel, parsed.message);
->>>>>>> upstream/master
 		});
 
 		this.#wss.on('connection', async (connection: WebSocket.WebSocket, request: http.IncomingMessage, ctx: {
