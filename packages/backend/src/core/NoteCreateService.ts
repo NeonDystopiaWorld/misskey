@@ -839,7 +839,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 			if (this.userEntityService.isLocalUser(user)) this.activeUsersChart.write(user);
 
 			// Pack the note
-			const noteObj = await this.noteEntityService.pack(note, null, { skipHide: true, withReactionAndUserPairCache: true });
+			const packNote = () => this.noteEntityService.pack(note, null, { skipHide: true, withReactionAndUserPairCache: true });
+			const noteObj = await packNote();
 
 			this.globalEventService.publishNotesStream(noteObj);
 
@@ -851,7 +852,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 				}
 			});
 
-			this.webhookService.enqueueUserWebhook(user.id, 'note', { note: noteObj });
+			this.webhookService.enqueueUserWebhook(user.id, 'note', async () => ({
+				note: await packNote(),
+			}));
 
 			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, this.followingsRepository, user, note);
 
@@ -872,10 +875,14 @@ export class NoteCreateService implements OnApplicationShutdown {
 						nm.push(data.reply.userId, 'reply');
 
 						// noteObj は skipHide で pack されているため、受信者向けに pack し直す
-						const packedForReplyUser = await this.noteEntityService.pack(note, { id: data.reply.userId }, { detail: true });
+						const recipientId = data.reply.userId;
+						const packReply = () => this.noteEntityService.pack(note, { id: recipientId }, { detail: true });
+						const packedForReplyUser = await packReply();
 						if (!packedForReplyUser.isHidden) {
 							this.globalEventService.publishMainStream(data.reply.userId, 'reply', packedForReplyUser);
-							this.webhookService.enqueueUserWebhook(data.reply.userId, 'reply', { note: packedForReplyUser });
+							this.webhookService.enqueueUserWebhook(recipientId, 'reply', async () => ({
+								note: await packReply(),
+							}));
 						}
 					}
 				}
@@ -893,10 +900,14 @@ export class NoteCreateService implements OnApplicationShutdown {
 				// Publish event
 				if ((user.id !== data.renote.userId) && data.renote.userHost === null) {
 					// noteObj は skipHide で pack されているため、受信者向けに pack し直す
-					const packedForRenoteUser = await this.noteEntityService.pack(note, { id: data.renote.userId }, { detail: true });
+					const recipientId = data.renote.userId;
+					const packRenote = () => this.noteEntityService.pack(note, { id: recipientId }, { detail: true });
+					const packedForRenoteUser = await packRenote();
 					if (!packedForRenoteUser.isHidden) {
 						this.globalEventService.publishMainStream(data.renote.userId, 'renote', packedForRenoteUser);
-						this.webhookService.enqueueUserWebhook(data.renote.userId, 'renote', { note: packedForRenoteUser });
+						this.webhookService.enqueueUserWebhook(recipientId, 'renote', async () => ({
+							note: await packRenote(),
+						}));
 					}
 				}
 			}
@@ -1018,12 +1029,13 @@ export class NoteCreateService implements OnApplicationShutdown {
 				continue;
 			}
 
-			const detailPackedNote = await this.noteEntityService.pack(note, u, {
-				detail: true,
-			});
+			const packMention = () => this.noteEntityService.pack(note, u, { detail: true });
+			const detailPackedNote = await packMention();
 
 			this.globalEventService.publishMainStream(u.id, 'mention', detailPackedNote);
-			this.webhookService.enqueueUserWebhook(u.id, 'mention', { note: detailPackedNote });
+			this.webhookService.enqueueUserWebhook(u.id, 'mention', async () => ({
+				note: await packMention(),
+			}));
 
 			// Create notification
 			nm.push(u.id, 'mention');

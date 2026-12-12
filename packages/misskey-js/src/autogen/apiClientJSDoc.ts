@@ -263,7 +263,7 @@ declare module '../api.js' {
 
     /**
      * Remove unread chat markers for deleted or missing users.
-     *
+     * 
      * **Credential required**: *Yes* / **Permission**: *write:admin:account*
      */
     request<E extends 'admin/cleanup-chat-unreads', P extends Endpoints[E]['req']>(

@@ -4,11 +4,14 @@
  */
 
 import { Injectable, Inject } from '@nestjs/common';
+import { In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { MiMeta } from '@/models/Meta.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
+import type { InstancesRepository } from '@/models/_.js';
+import { ApiError } from '@/server/api/error.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -16,6 +19,14 @@ export const meta = {
 	requireCredential: true,
 	requireAdmin: true,
 	kind: 'write:admin:meta',
+
+	errors: {
+		unknownMediaProxyBypassInstance: {
+			message: 'Select an instance from the federation directory.',
+			code: 'UNKNOWN_MEDIA_PROXY_BYPASS_INSTANCE',
+			id: 'e703639b-ba1b-43f1-82f2-636354c5a3d0',
+		},
+	},
 } as const;
 
 export const paramDef = {
@@ -222,6 +233,10 @@ export const paramDef = {
 			enum: ['all', 'local', 'none'],
 		},
 		proxyRemoteFiles: { type: 'boolean' },
+		mediaProxyBypassInstances: {
+			type: 'array',
+			items: { type: 'string' },
+		},
 		signToActivityPubGet: { type: 'boolean' },
 		allowExternalApRedirect: { type: 'boolean' },
 		enableRemoteNotesCleaning: { type: 'boolean' },
@@ -237,6 +252,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.meta)
 		private serverSettings: MiMeta,
+
+		@Inject(DI.instancesRepository)
+		private instancesRepository: InstancesRepository,
 
 		private metaService: MetaService,
 		private moderationLogService: ModerationLogService,
@@ -766,6 +784,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (ps.proxyRemoteFiles !== undefined) {
 				set.proxyRemoteFiles = ps.proxyRemoteFiles;
+			}
+
+			if (ps.mediaProxyBypassInstances !== undefined) {
+				const hosts = [...new Set(ps.mediaProxyBypassInstances.map(host => host.trim().toLowerCase()))];
+				if (hosts.length > 0 && await this.instancesRepository.countBy({ host: In(hosts) }) !== hosts.length) {
+					throw new ApiError(meta.errors.unknownMediaProxyBypassInstance);
+				}
+				set.mediaProxyBypassInstances = hosts;
 			}
 
 			if (ps.signToActivityPubGet !== undefined) {
