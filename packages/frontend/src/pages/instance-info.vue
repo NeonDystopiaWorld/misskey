@@ -46,6 +46,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkSwitch v-model="isBlocked" :disabled="!meta || !instance" @update:modelValue="toggleBlock">{{ i18n.ts.blockThisInstance }}</MkSwitch>
 					<MkSwitch v-model="isSilenced" :disabled="!meta || !instance" @update:modelValue="toggleSilenced">{{ i18n.ts.silenceThisInstance }}</MkSwitch>
 					<MkSwitch v-model="isMediaSilenced" :disabled="!meta || !instance" @update:modelValue="toggleMediaSilenced">{{ i18n.ts.mediaSilenceThisInstance }}</MkSwitch>
+					<MkSwitch v-if="iAmAdmin" :modelValue="bypassMediaProxy" :disabled="!meta || savingMediaProxy" @update:modelValue="toggleMediaProxyBypass">
+						<template #label>{{ i18n.ts.loadImagesDirectlyFromInstance }}</template>
+						<template #caption>{{ i18n.ts.loadImagesDirectlyFromInstanceDescription }}</template>
+					</MkSwitch>
 					<MkButton @click="refreshMetadata"><i class="ti ti-refresh"></i> Refresh metadata</MkButton>
 					<MkTextarea v-model="moderationNote" manualSave>
 						<template #label>{{ i18n.ts.moderationNote }}</template>
@@ -141,7 +145,6 @@ import { definePage } from '@/page.js';
 import { i18n } from '@/i18n.js';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
 import MkPagination from '@/components/MkPagination.vue';
-import { getProxiedImageUrlNullable } from '@/utility/media-proxy.js';
 import { dateString } from '@/filters/date.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MkTextarea from '@/components/MkTextarea.vue';
@@ -178,7 +181,9 @@ const suspensionState = ref<'none' | 'manuallySuspended' | 'goneSuspended' | 'au
 const isBlocked = ref(false);
 const isSilenced = ref(false);
 const isMediaSilenced = ref(false);
-const faviconUrl = ref<string | null>(null);
+const bypassMediaProxy = computed(() => instance.value != null && (meta.value?.mediaProxyBypassInstances.includes(instance.value.host) ?? false));
+const savingMediaProxy = ref(false);
+const faviconUrl = computed(() => instance.value?.faviconUrl ?? instance.value?.iconUrl);
 const moderationNote = ref('');
 
 const usersPaginator = iAmModerator ? markRaw(new Paginator('admin/show-users', {
@@ -217,7 +222,6 @@ async function _fetch_(): Promise<void> {
 	isBlocked.value = instance.value?.isBlocked ?? false;
 	isSilenced.value = instance.value?.isSilenced ?? false;
 	isMediaSilenced.value = instance.value?.isMediaSilenced ?? false;
-	faviconUrl.value = getProxiedImageUrlNullable(instance.value?.faviconUrl, 'preview') ?? getProxiedImageUrlNullable(instance.value?.iconUrl, 'preview');
 	moderationNote.value = instance.value?.moderationNote ?? '';
 }
 
@@ -251,6 +255,22 @@ async function toggleMediaSilenced(): Promise<void> {
 	await misskeyApi('admin/update-meta', {
 		mediaSilencedHosts: isMediaSilenced.value ? mediaSilencedHosts.concat([host]) : mediaSilencedHosts.filter(x => x !== host),
 	});
+}
+
+async function toggleMediaProxyBypass(enabled: boolean): Promise<void> {
+	if (!meta.value || !instance.value || savingMediaProxy.value) return;
+	const { host } = instance.value;
+	savingMediaProxy.value = true;
+	try {
+		const { mediaProxyBypassInstances: hosts } = await misskeyApi('admin/meta');
+		const mediaProxyBypassInstances = hosts.filter(h => h !== host);
+		if (enabled) mediaProxyBypassInstances.push(host);
+		await os.apiWithDialog('admin/update-meta', { mediaProxyBypassInstances });
+		meta.value.mediaProxyBypassInstances = mediaProxyBypassInstances;
+		instance.value = await misskeyApi('federation/show-instance', { host: props.host });
+	} finally {
+		savingMediaProxy.value = false;
+	}
 }
 
 async function stopDelivery(): Promise<void> {

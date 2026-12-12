@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Entity, Column, PrimaryColumn, ManyToOne } from 'typeorm';
+import { Entity, Column, PrimaryColumn, ManyToOne, VirtualColumn } from 'typeorm';
 import { id } from './util/id.js';
 import { MiUser } from './User.js';
 
@@ -716,6 +716,12 @@ export class MiMeta {
 		default: true,
 	})
 	public proxyRemoteFiles: boolean;
+
+	@VirtualColumn({
+		type: 'text',
+		query: () => `COALESCE((SELECT "mediaProxyBypassInstances" FROM "neon_dystopia_settings" WHERE "id" = 'x'), '{}'::text[])`,
+	})
+	public mediaProxyBypassInstances: string[];
 
 	@Column('boolean', {
 		default: true,

@@ -17,18 +17,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div style="display: flex; flex-direction: column; min-height: 100%;">
 		<div class="_spacer" style="--MI_SPACER-min: 20px; --MI_SPACER-max: 28px; flex-grow: 1;">
 			<div class="_gaps_m">
-				<div v-if="imgUrl != null" :class="$style.imgs">
+				<div v-if="emoji.url != null" :class="$style.imgs">
 					<div style="background: #000;" :class="$style.imgContainer">
-						<img :src="imgUrl" :class="$style.img" :alt="name"/>
+						<img :src="emoji.url" :class="$style.img" :alt="name"/>
 					</div>
 					<div style="background: #222;" :class="$style.imgContainer">
-						<img :src="imgUrl" :class="$style.img" :alt="name"/>
+						<img :src="emoji.url" :class="$style.img" :alt="name"/>
 					</div>
 					<div style="background: #ddd;" :class="$style.imgContainer">
-						<img :src="imgUrl" :class="$style.img" :alt="name"/>
+						<img :src="emoji.url" :class="$style.img" :alt="name"/>
 					</div>
 					<div style="background: #fff;" :class="$style.imgContainer">
-						<img :src="imgUrl" :class="$style.img" :alt="name"/>
+						<img :src="emoji.url" :class="$style.img" :alt="name"/>
 					</div>
 				</div>
 
@@ -64,7 +64,6 @@ import MkTextarea from '@/components/MkTextarea.vue';
 import MkWindow from '@/components/MkWindow.vue';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 
 const props = defineProps<{
 	emoji: {
@@ -87,8 +86,6 @@ const windowEl = useTemplateRef('windowEl');
 const name = computed(() => props.emoji.name);
 const host = computed(() => props.emoji.host);
 const license = computed(() => props.emoji.license);
-// リモートのURLを管理者のブラウザから直接読み込ませないよう、メディアプロキシを経由する
-const imgUrl = computed(() => getProxiedImageUrl(props.emoji.url, 'emoji'));
 
 async function done() {
 	await os.apiWithDialog('admin/emoji/copy', {

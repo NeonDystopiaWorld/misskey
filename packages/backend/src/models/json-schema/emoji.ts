@@ -127,6 +127,10 @@ export const packedEmojiDetailedAdminSchema = {
 			optional: false, nullable: true,
 			description: 'The local host is represented with `null`.',
 		},
+		url: {
+			type: 'string',
+			optional: false, nullable: false,
+		},
 		publicUrl: {
 			type: 'string',
 			optional: false, nullable: false,

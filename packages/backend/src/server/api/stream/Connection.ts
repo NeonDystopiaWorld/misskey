@@ -17,6 +17,8 @@ import { MiFollowing, MiUserProfile } from '@/models/_.js';
 import type { MiMeta } from '@/models/_.js';
 import { CacheService } from '@/core/CacheService.js';
 import { bindThis } from '@/decorators.js';
+import { envOption } from '@/env.js';
+import { proxyStreamImage } from '@/util.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import type { MiAccessToken } from '@/models/AccessToken.js';
 import type { MiUser } from '@/models/User.js';
@@ -287,7 +289,7 @@ export default class Connection {
 		const message = JSON.stringify({
 			type: type,
 			body: payload,
-		});
+		}, envOption.anon ? proxyStreamImage : undefined);
 
 		// 受信が追いつかないクライアントのために送信バッファを溜め続けないよう、閾値を超えたら切断して再接続させる
 		if (this.wsConnection.bufferedAmount + Buffer.byteLength(message) > MAX_BUFFERED_AMOUNT_PER_CONNECTION) {

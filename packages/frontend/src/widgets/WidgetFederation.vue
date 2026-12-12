@@ -35,7 +35,6 @@ import MkContainer from '@/components/MkContainer.vue';
 import MkMiniChart from '@/components/MkMiniChart.vue';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
-import { getProxiedImageUrlNullable } from '@/utility/media-proxy.js';
 import { prefer } from '@/preferences.js';
 
 const name = 'federation';
@@ -80,7 +79,7 @@ useInterval(fetchInstances, 1000 * 60, {
 });
 
 function getInstanceIcon(instance: Misskey.entities.FederationInstance): string {
-	return getProxiedImageUrlNullable(instance.iconUrl, 'preview') ?? getProxiedImageUrlNullable(instance.faviconUrl, 'preview') ?? '/client-assets/dummy.png';
+	return instance.iconUrl ?? instance.faviconUrl ?? '/client-assets/dummy.png';
 }
 
 defineExpose<WidgetComponentExpose>({

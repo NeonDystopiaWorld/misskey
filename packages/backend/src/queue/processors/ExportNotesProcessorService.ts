@@ -16,6 +16,7 @@ import type { MiPoll } from '@/models/Poll.js';
 import type { MiNote } from '@/models/Note.js';
 import { bindThis } from '@/decorators.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
+import { packForNonBrowser } from '@/misc/media-proxy.js';
 import { Packed } from '@/misc/json-schema.js';
 import { IdService } from '@/core/IdService.js';
 import { NotificationService } from '@/core/NotificationService.js';
@@ -83,7 +84,7 @@ class NoteStream extends ReadableStream<Record<string, unknown>> {
 					const poll = note.hasPoll
 						? await pollsRepository.findOneByOrFail({ noteId: note.id }) // N+1
 						: null;
-					const files = await driveFileEntityService.packManyByIds(note.fileIds); // N+1
+					const files = await packForNonBrowser(() => driveFileEntityService.packManyByIds(note.fileIds)); // N+1
 					const content = serialize(note, poll, files);
 
 					controller.enqueue(content);

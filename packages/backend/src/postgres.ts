@@ -38,6 +38,7 @@ import { MiGalleryPost } from '@/models/GalleryPost.js';
 import { MiHashtag } from '@/models/Hashtag.js';
 import { MiInstance } from '@/models/Instance.js';
 import { MiMeta } from '@/models/Meta.js';
+import { MiNeonDystopiaSettings } from '@/models/NeonDystopiaSettings.js';
 import { MiModerationLog } from '@/models/ModerationLog.js';
 import { MiMuting } from '@/models/Muting.js';
 import { MiRenoteMuting } from '@/models/RenoteMuting.js';
@@ -181,6 +182,7 @@ export const entities = [
 	MiAnnouncement,
 	MiAnnouncementRead,
 	MiMeta,
+	MiNeonDystopiaSettings,
 	MiInstance,
 	MiApp,
 	MiAvatarDecoration,

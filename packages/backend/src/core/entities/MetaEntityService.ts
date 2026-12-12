@@ -16,7 +16,7 @@ import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
 import { envOption } from '@/env.js';
-import { removeDomain } from '@/util.js';
+import { browserImageUrl, removeDomain } from '@/util.js';
 
 @Injectable()
 export class MetaEntityService {
@@ -100,14 +100,14 @@ export class MetaEntityService {
 			googleAnalyticsMeasurementId: instance.googleAnalyticsMeasurementId,
 			swPublickey: instance.swPublicKey,
 			themeColor: instance.themeColor,
-			mascotImageUrl: instance.mascotImageUrl ?? '/assets/ai.png',
-			bannerUrl: removeDomain(instance.bannerUrl),
-			infoImageUrl: removeDomain(instance.infoImageUrl),
-			serverErrorImageUrl: instance.serverErrorImageUrl,
-			notFoundImageUrl: removeDomain(instance.notFoundImageUrl),
-			iconUrl: removeDomain(instance.iconUrl),
-			backgroundImageUrl: removeDomain(instance.backgroundImageUrl),
-			logoImageUrl: removeDomain(instance.logoImageUrl),
+			mascotImageUrl: browserImageUrl(instance.mascotImageUrl) ?? '/assets/ai.png',
+			bannerUrl: browserImageUrl(instance.bannerUrl),
+			infoImageUrl: browserImageUrl(instance.infoImageUrl),
+			serverErrorImageUrl: browserImageUrl(instance.serverErrorImageUrl),
+			notFoundImageUrl: browserImageUrl(instance.notFoundImageUrl),
+			iconUrl: browserImageUrl(instance.iconUrl),
+			backgroundImageUrl: browserImageUrl(instance.backgroundImageUrl),
+			logoImageUrl: browserImageUrl(instance.logoImageUrl),
 			maxNoteTextLength: MAX_NOTE_TEXT_LENGTH,
 			defaultLightTheme,
 			defaultDarkTheme,
@@ -117,7 +117,7 @@ export class MetaEntityService {
 				url: ad.url,
 				place: ad.place,
 				ratio: ad.ratio,
-				imageUrl: ad.imageUrl,
+				imageUrl: browserImageUrl(ad.imageUrl),
 				dayOfWeek: ad.dayOfWeek,
 				isSensitive: ad.isSensitive ? true : undefined,
 			})),
@@ -132,7 +132,7 @@ export class MetaEntityService {
 			policies: { ...DEFAULT_POLICIES, ...instance.policies },
 
 			sentryForFrontend: this.config.sentryForFrontend ?? null,
-			mediaProxy: envOption.domainRewrite ? '/proxy' : this.config.mediaProxy,
+			mediaProxy: envOption.anon ? '/proxy' : this.config.mediaProxy,
 			enableUrlPreview: instance.urlPreviewEnabled,
 			noteSearchableScope: (this.config.fulltextSearch?.provider === 'meilisearch' && this.config.meilisearch?.scope === 'local') ? 'local' : 'global',
 			maxFileSize: this.config.maxFileSize,
