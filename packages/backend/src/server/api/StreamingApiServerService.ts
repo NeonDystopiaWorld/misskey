@@ -13,7 +13,6 @@ import type { MiAccessToken } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import type { MiLocalUser } from '@/models/User.js';
 import { UserService } from '@/core/UserService.js';
-import { PreprocessWebsocketMessage } from '@/util.js';
 import { AuthenticateService, AuthenticationError } from './AuthenticateService.js';
 import MainStreamConnection, { ConnectionRequest } from './stream/Connection.js';
 import { StreamingChannelFanout } from './stream/StreamingChannelFanout.js';
@@ -106,10 +105,8 @@ export class StreamingApiServerService {
 
 		const fanout = new StreamingChannelFanout();
 
-		this.redisForSub.on('message', async (_: string, data: string) => {
+		this.redisForSub.on('message', (_: string, data: string) => {
 			const parsed = JSON.parse(data);
-			const processedData = await PreprocessWebsocketMessage(parsed);
-			globalEv.emit('message', processedData);
 			fanout.dispatch(parsed.channel, parsed.message);
 		});
 
