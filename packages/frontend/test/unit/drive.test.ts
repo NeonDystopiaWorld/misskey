@@ -50,7 +50,7 @@ afterEach(() => {
 
 test('Exiting Drive edit mode clears the selection before moving files from another folder', async () => {
 	const drive = renderDrive();
-	const menuButton = drive.getByRole('button');
+	const menuButton = drive.getByRole('button', { name: i18n.ts.menu });
 	await fireEvent.click(menuButton);
 	const edit = vi.mocked(popupMenu).mock.lastCall?.[0].find((item): item is MenuSwitch => item != null && 'type' in item && item.type === 'switch');
 	if (!edit) throw new Error('Edit switch is missing');

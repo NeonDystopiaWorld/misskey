@@ -28,9 +28,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="folder != null" :class="[$style.navPathItem, $style.navCurrent]">{{ folder.name }}</span>
 			</div>
 			<div :class="$style.navMenu" style="display: flex; gap: 8px;">
-				<button class="_button" style="align-items: center; display: flex;" @click="openPCUploader"><i class="ti ti-upload"></i></button>
-				<button class="_button" style="align-items: center; display: flex;" @click="urlUpload"><i class="ti ti-link"></i></button>
-				<button class="_button" style="align-items: center; display: flex;" @click="showMenu"><i class="ti ti-dots"></i></button>
+				<button class="_button" style="align-items: center; display: flex;" :aria-label="i18n.ts.upload" @click="openPCUploader"><i class="ti ti-upload"></i></button>
+				<button class="_button" style="align-items: center; display: flex;" :aria-label="i18n.ts.uploadFromUrl" @click="urlUpload"><i class="ti ti-link"></i></button>
+				<button class="_button" style="align-items: center; display: flex;" :aria-label="i18n.ts.menu" @click="showMenu"><i class="ti ti-dots"></i></button>
 			</div>
 		</nav>
 	</template>

@@ -4,11 +4,16 @@
  */
 
 import type { MiEmoji } from './models/Emoji.js';
-import { loadConfig } from './config.js';
+import { loadConfig, type Config } from './config.js';
 import { getBrowserImageUrl, isPackingForBrowser } from './misc/media-proxy.js';
 import { envOption } from './env.js';
 
-const config = loadConfig();
+// OpenAPI generation imports this module before a runtime config exists.
+let cachedConfig: Config | undefined;
+
+function getConfig(): Config {
+	return cachedConfig ??= loadConfig();
+}
 
 /**
  * Use a relative same-origin URL when packing a browser response in anonymous network mode.
@@ -22,6 +27,7 @@ export function removeDomain(url: string | null): string | null {
 		return url;
 	}
 
+	const config = getConfig();
 	if (url === config.url) return '/';
 	if (url?.startsWith(config.url + '/')) {
 		const path = url.slice(config.url.length);
@@ -33,12 +39,12 @@ export function removeDomain(url: string | null): string | null {
 export function browserImageUrl(url: string): string;
 export function browserImageUrl(url: string | null): string | null;
 export function browserImageUrl(url: string | null): string | null {
-	return removeDomain(getBrowserImageUrl(url, config));
+	return removeDomain(getBrowserImageUrl(url, getConfig()));
 }
 
 export function getEmojiImageUrl(emoji: Pick<MiEmoji, 'name' | 'host' | 'publicUrl' | 'originalUrl'>): string {
 	if (emoji.host && isPackingForBrowser()) {
-		return removeDomain(config.url + '/emoji/' + encodeURIComponent(emoji.name) + '@' + encodeURIComponent(emoji.host) + '.webp');
+		return removeDomain(getConfig().url + '/emoji/' + encodeURIComponent(emoji.name) + '@' + encodeURIComponent(emoji.host) + '.webp');
 	}
 	return browserImageUrl(emoji.publicUrl || emoji.originalUrl);
 }
@@ -57,6 +63,7 @@ export function proxyStreamImage(this: Record<string, unknown>, key: string, val
 	const isImage = key === 'avatarUrl' || key === 'bannerUrl' || key === 'thumbnailUrl' || key === 'iconUrl' || key === 'faviconUrl' ||
 		(key === 'url' && (isImageFile || isEmoji));
 	if (!isImage) return value;
+	const config = getConfig();
 	const url = URL.parse(value, config.url);
 	if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return null;
 	if (url.origin === config.url) return removeDomain(url.href);

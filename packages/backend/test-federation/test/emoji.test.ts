@@ -31,6 +31,18 @@ describe('Emoji', () => {
 		}, WAIT_FOR_FEDERATION);
 	}
 
+	async function assertRemoteEmoji(url: string, emoji: Misskey.entities.EmojiDetailed) {
+		// Browser responses use the receiving server's emoji route, which proxies the original image.
+		strictEqual(url, `https://b.test/emoji/${encodeURIComponent(emoji.name)}@a.test.webp`);
+		const response = await fetch(url, { redirect: 'manual' });
+		strictEqual(response.status, 302);
+		const location = response.headers.get('location');
+		assert(location);
+		const proxy = new URL(location, url);
+		strictEqual(proxy.origin, 'https://b.test');
+		strictEqual(proxy.searchParams.get('url'), emoji.url);
+	}
+
 	test('Custom emoji are delivered with Note delivery', async () => {
 		const emoji = await addCustomEmoji('a.test');
 		await alice.client.request('notes/create', { text: `I love :${emoji.name}:` });
@@ -39,7 +51,7 @@ describe('Emoji', () => {
 
 		assert(noteInB.emojis != null);
 		assert(emoji.name in noteInB.emojis);
-		strictEqual(noteInB.emojis[emoji.name], emoji.url);
+		await assertRemoteEmoji(noteInB.emojis[emoji.name], emoji);
 	});
 
 	test('Custom emoji are delivered with Reaction delivery', async () => {
@@ -50,7 +62,7 @@ describe('Emoji', () => {
 		await alice.client.request('notes/reactions/create', { noteId: note.id, reaction: `:${emoji.name}:` });
 
 		const noteInB = await waitForNoteInB(noteInB => noteInB.reactions[`:${emoji.name}@a.test:`] === 1);
-		deepStrictEqual(noteInB.reactionEmojis[`${emoji.name}@a.test`], emoji.url);
+		await assertRemoteEmoji(noteInB.reactionEmojis[`${emoji.name}@a.test`], emoji);
 	});
 
 	test('Custom emoji are delivered with Profile delivery', async () => {
@@ -63,7 +75,7 @@ describe('Emoji', () => {
 			return renewedaliceInB;
 		}, WAIT_FOR_FEDERATION);
 		assert(emoji.name in renewedaliceInB.emojis);
-		strictEqual(renewedaliceInB.emojis[emoji.name], emoji.url);
+		await assertRemoteEmoji(renewedaliceInB.emojis[emoji.name], emoji);
 	});
 
 	test('Local-only custom emoji aren\'t delivered with Note delivery', async () => {
